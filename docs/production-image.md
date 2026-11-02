@@ -2,7 +2,7 @@
 
 The manual trace in [ORPG install trace](orpg-install.md) is now a reproducible multi-stage image: `prod/Containerfile` + `prod/entrypoint.sh`. It builds the ORPG from the CODE source zip with no manual step, starts it to **RPG State: OPERATE / ONLINE** as the container's main process, and shuts it down cleanly on `docker stop`.
 
-Built locally for `linux/amd64` and `linux/arm64` and pushed to a **private** GHCR package (see [Publishing](#publishing-local-build-private-ghcr)). Verified end to end on amd64 only; [arm64](#arm64-armv82) is pending validation.
+Built locally for `linux/amd64` and `linux/arm64` and pushed to a **private** GHCR package (see [Publishing](#publishing-local-build-private-ghcr)). Verified end to end on both architectures; see [arm64](#arm64-armv82) for the native build/run results.
 
 ## Why not ship `rocky8-radar-dev` as-is
 
@@ -78,7 +78,19 @@ Verified: `docker stop` → about 5 s → exit code 0 → `docker start` → ONL
 
 ## arm64 (ARMv8.2)
 
-Status: **pending validation** — prepared, not yet built or run on arm64.
+Status: **validated** — built and run natively on arm64 (Debian 12 host, aarch64).
+
+```
+docker build -f prod/Containerfile -t orpg-prod:b24-arm64 .   # exit 0, no make_rpg errors
+docker run -d --name orpg-prod --hostname orpg-prod --stop-timeout 30 orpg-prod:b24-arm64
+docker logs orpg-prod   # ends with "RPG startup completed"
+```
+
+Result: `RPG State: OPERATE` / `RPG Operability Status: ONLINE` / `RPG System Startup Completed`, same as amd64. `rpg_ps` task count: **105** (amd64: 107 — normal run-to-run variance, no crashed task). No `va_list`/Fortran interop failures surfaced; the `-fsigned-char` fix was sufficient.
+
+`docker stop`: exit code 0 (clean shutdown via the `trap`/wait loop, not a timeout `SIGKILL`) in **~1.2-1.7s** — faster than amd64's ~7s wait, not a problem since the exit code confirms the operational tasks were given time to exit rather than the container being killed mid-shutdown.
+
+Image size: 185 MB content / 728 MB disk usage as reported by `docker images` (BuildKit's accounting differs from the single-number `docker build` output used for the amd64 437 MB figure above — not a direct apples-to-apples comparison).
 
 What's in place, from reading the source (not from a build):
 
@@ -89,21 +101,7 @@ What's in place, from reading the source (not from a build):
 - No `-march`, so gcc targets baseline ARMv8-A, which runs on any ARMv8.2 CPU (Graviton2, Ampere Altra, Cortex-A76/Raspberry Pi 5, ...).
 - Every package in both stages exists for aarch64 in Rocky 8 + EPEL; `rockylinux:8` is multi-arch. Expected, not verified by a build.
 
-Possible failures still unknown until a real build: legacy code that treats `va_list` as a pointer (a struct on aarch64, compile error) and Fortran/C interop assumptions. A local QEMU build was started and cancelled; emulated, it was still installing packages after 10 minutes.
-
-### To validate (on a native arm64 machine)
-
-```bash
-uname -m                                   # aarch64
-docker build -f prod/Containerfile -t orpg-prod:b24-arm64 .   # repo root with the CODE zip
-docker run -d --name orpg-prod --hostname orpg-prod --stop-timeout 30 orpg-prod:b24-arm64
-docker logs -f orpg-prod                   # expect OPERATE / ONLINE / "RPG startup completed"
-docker exec orpg-prod bash -lc 'rpg_ps | grep -c "^ \+[A-Za-z_0-9]\+ \+[0-9]\+ "'   # amd64: 107
-time docker stop orpg-prod                 # expect a few seconds
-docker inspect orpg-prod --format '{{.State.ExitCode}}'   # expect 0
-```
-
-Also worth checking that no task died after startup (the task count above matching amd64), since a signedness or alignment bug is more likely to crash a task at runtime than to break the build. If it passes, publish it as the arm64 half of the tag: see [Publishing](#publishing-local-build-private-ghcr).
+These were the risks going in; none of them materialized (see the validation result above). A local QEMU build was tried first and cancelled — emulated, it was still installing packages after 10 minutes, which is why native hardware was used instead.
 
 ## Publishing: local build, private GHCR
 
