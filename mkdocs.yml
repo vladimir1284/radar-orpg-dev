@@ -1,4 +1,5 @@
 site_name: ORPG CODE B24 on Podman
+site_url: https://radar-orpg-dev.ladetec.com/
 site_description: Trace of setting up the WSR-88D ORPG CODE B24.0r1.20 dev environment inside a Kasm rocky8 Podman container, and the resulting multi-arch production image
 theme:
   name: readthedocs
