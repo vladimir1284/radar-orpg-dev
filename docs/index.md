@@ -14,4 +14,4 @@ The official install doc assumes a bare-metal Intel PC running a full Red Hat En
 ## Status
 
 - **Dev container** (`rocky8-radar-dev`, Kasm desktop): ORPG compiled and ONLINE; `hci`/`cvg` GUI verified. See [ORPG install trace](orpg-install.md) and [Container setup](container-setup.md).
-- **Production image** (`prod/Containerfile`): builds unattended, starts to OPERATE/ONLINE as the container's main process, shuts down cleanly on `docker stop`. Built locally per architecture and pushed to a private GHCR package (it contains ORPG binaries); arm64 runtime validation still **pending**. See [Production image](production-image.md).
+- **Production image** (`prod/Containerfile`): builds unattended, starts to OPERATE/ONLINE as the container's main process, shuts down cleanly on `docker stop`. Validated on amd64 and natively on arm64. Built locally per architecture and pushed to a private GHCR package (it contains ORPG binaries): as of 2026-12-25 only `b24-arm64` is pushed; `b24-amd64` and the multi-arch `b24` tag are still **pending**. See [Production image](production-image.md).
